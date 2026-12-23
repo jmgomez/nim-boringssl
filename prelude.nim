@@ -273,7 +273,20 @@ when BORINGSSL_USE_ASM:
   when defined(windows):
     import std/[compilesettings, macros, md5, pathnorm]
     const baseDir = srcPath
-    const outDir = querySetting(nimcacheDir) & "/nim_boringssl_asm"
+    const outDir = block:
+      var dir = querySetting(nimcacheDir) & "/nim_boringssl_asm"
+      if not dir.isAbsolute: # e.g. `--nimcache:build/nimcache/$projectName`
+        # https://github.com/nim-lang/Nim/issues/26296
+        # NASM does not run in the directory the compiler was started in, so it
+        # needs the absolute path.
+        let probe = dir & "/probe"
+        createDir(dir)
+        writeFile(probe, "")
+        if fileExists(probe): # `nim check` and nimsuggest do not write files
+          let n = newEmptyNode()
+          n.setLineInfo(probe, 1, 1) # Resolved by the compiler to an absolute path
+          dir = n.lineInfoObj.filename.parentDir
+      dir
     const asmFiles = [
       "./boringssl/gen/bcm/aes-gcm-avx2-x86_64-win.asm",
       "./boringssl/gen/bcm/aes-gcm-avx512-x86_64-win.asm",
